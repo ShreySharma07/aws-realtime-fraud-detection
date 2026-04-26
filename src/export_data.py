@@ -5,6 +5,7 @@ import csv
 import io
 from datetime import datetime
 from decimal import Decimal
+from boto3.dynamodb.conditions import Key
 
 # --- Environment Variables ---
 PREDICTIONS_TABLE_NAME = os.environ.get('PREDICTIONS_TABLE_NAME', '')
@@ -33,11 +34,18 @@ def handler(event, context):
 
     table = dynamodb.Table(PREDICTIONS_TABLE_NAME)
     
-    response = table.scan(
-        FilterExpression=boto3.dynamodb.conditions.Attr('feedback_status').eq('VERIFIED')
-    )
-    
-    verified_items = response.get('Items', [])
+    verified_items = []
+    query_kwargs = {
+        "IndexName": "feedback_status-index",
+        "KeyConditionExpression": Key("feedback_status").eq("VERIFIED"),
+    }
+    while True:
+        response = table.query(**query_kwargs)
+        verified_items.extend(response.get("Items", []))
+        last_key = response.get("LastEvaluatedKey")
+        if not last_key:
+            break
+        query_kwargs["ExclusiveStartKey"] = last_key
     print(f"Found {len(verified_items)} items with verified feedback.")
 
     if not verified_items:

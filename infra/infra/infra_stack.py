@@ -29,6 +29,10 @@ class InfraStack(Stack):
             billing_mode=dynamodb.BillingMode.PAY_PER_REQUEST,
             removal_policy=cdk.RemovalPolicy.DESTROY
         )
+        predictions_table.add_global_secondary_index(
+            index_name="feedback_status-index",
+            partition_key=dynamodb.Attribute(name="feedback_status", type=dynamodb.AttributeType.STRING),
+        )
         training_data_bucket = s3.Bucket(self, "AuraTrainingDataBucket",
             auto_delete_objects=True,
             removal_policy=cdk.RemovalPolicy.DESTROY
